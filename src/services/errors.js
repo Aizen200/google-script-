@@ -13,7 +13,8 @@ export class ServiceError extends Error {
 const COPY = {
   server_unreachable: {
     title: 'Server not running',
-    message: 'The dashboard’s server didn’t answer. Start it with “npm run dev” (local) or “npm start” (production).',
+    message:
+      'The dashboard’s server didn’t answer. Locally, start it with “npm run dev”. Online, check that VITE_API_URL points at the backend and the backend is running.',
   },
   not_shared: { title: 'Sheet isn’t shared', message: '', useErrorMessage: true },
   not_found: { title: 'Spreadsheet not found', message: 'Check the link.', useErrorMessage: true },
@@ -29,7 +30,10 @@ const COPY = {
   tab_not_found: { title: 'Tab not found', message: '', useErrorMessage: true },
   invalid_input: { title: 'That doesn’t look like a Google Sheet link', message: '', useErrorMessage: true },
   empty_sheet: { title: 'No product rows found', message: 'The sheet has no rows the dashboard can read.', useErrorMessage: true },
-  network: { title: 'Network error', message: 'Couldn’t reach the inventory service. Check your connection and retry.' },
+  network: {
+    title: 'Couldn’t reach the server',
+    message: 'Check your connection and try again. If the server was asleep, it can take up to a minute to wake up.',
+  },
 };
 
 export function describeError(err) {

@@ -1,5 +1,6 @@
 /**
- * Production server: one Node process serves both portals and the API.
+ * Production server. Serves the API, plus both portals when dist/ exists.
+ * When the pages are hosted elsewhere (Vercel), deploy without building: it runs API-only.
  *   /          → user portal   (dist/index.html)
  *   /admin     → admin portal  (dist/admin/index.html)
  *   /api/*     → server/api.js
@@ -29,10 +30,8 @@ const TYPES = {
   '.woff2': 'font/woff2',
 };
 
-if (!existsSync(join(DIST, 'index.html'))) {
-  console.error('dist/ not found. Run "npm run build" first.');
-  process.exit(1);
-}
+// Without dist/ (e.g. on Render when the pages are hosted on Vercel) this runs as an API-only server.
+const HAS_PAGES = existsSync(join(DIST, 'index.html'));
 
 function serveFile(res, file, cache) {
   res.statusCode = 200;
@@ -42,6 +41,11 @@ function serveFile(res, file, cache) {
 }
 
 function serveStatic(req, res) {
+  if (!HAS_PAGES) {
+    res.statusCode = 200;
+    res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+    return res.end('Live Quantity Snapshot API is running. The website itself is hosted separately.\n');
+  }
   let path;
   try {
     path = decodeURIComponent((req.url || '/').split('?')[0]);
@@ -63,7 +67,12 @@ function serveStatic(req, res) {
 }
 
 createServer((req, res) => apiHandler(req, res, () => serveStatic(req, res))).listen(PORT, () => {
-  console.log(`User portal:  http://localhost:${PORT}/`);
-  console.log(`Admin portal: http://localhost:${PORT}/admin`);
+  if (HAS_PAGES) {
+    console.log(`User portal:  http://localhost:${PORT}/`);
+    console.log(`Admin portal: http://localhost:${PORT}/admin`);
+  } else {
+    console.log(`API only (no dist/ folder): http://localhost:${PORT}/api/health`);
+  }
+  if (!process.env.ALLOWED_ORIGINS) console.warn('⚠ ALLOWED_ORIGINS is not set. Any website may call this API.');
   if (!process.env.ADMIN_PASSWORD) console.warn('⚠ ADMIN_PASSWORD is not set. The admin portal will refuse to sign in.');
 });

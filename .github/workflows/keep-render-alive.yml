@@ -2,7 +2,7 @@
 # (Render sleeps free services after 15 minutes without traffic).
 #
 # Setup: GitHub repo → Settings → Secrets and variables → Actions → Variables tab
-#        → New repository variable:  RENDER_URL = https://your-app.onrender.com
+#        → New repository variable:  RENDER_URL = https://your-api.onrender.com  (the backend, not Vercel)
 #
 # Notes:
 # - GitHub may run scheduled jobs a few minutes late when it's busy, so an
@@ -30,9 +30,10 @@ jobs:
             echo "::error::Set the RENDER_URL repository variable (Settings → Secrets and variables → Actions → Variables)."
             exit 1
           fi
-          # Ping the homepage, not /api, so this never triggers a Google Sheet read.
+          # Pings /api/health, which never reads the Google Sheet.
           # Waits up to 2 minutes and retries, in case the site is waking from sleep.
+          url="${RENDER_URL%/}/api/health"
           status=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 120 \
-            --retry 3 --retry-delay 10 --retry-all-errors "$RENDER_URL/")
-          echo "Pinged $RENDER_URL → HTTP $status"
-          [ "$status" -lt 500 ] || { echo "::error::Site returned HTTP $status"; exit 1; }
+            --retry 3 --retry-delay 10 --retry-all-errors "$url")
+          echo "Pinged $url → HTTP $status"
+          [ "$status" = 200 ] || { echo "::error::Expected HTTP 200 from $url, got $status. Check RENDER_URL."; exit 1; }

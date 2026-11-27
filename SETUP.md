@@ -1,11 +1,11 @@
 # Live Quantity Snapshot: setup
 
-One app with two portals:
+Two portals hosted on Vercel, plus one small backend on Render:
 
 | Portal | Address | Who | What they can do |
 |---|---|---|---|
-| **User portal** | `https://your-site.com` | Customers | Browse products, filter, cart, download catalogue. No login. |
-| **Admin portal** | `https://your-site.com/admin` | The owner | Log in with a password and choose which Google Sheet the user portal shows |
+| **User portal** | `https://your-site.vercel.app` | Customers | Browse products, filter, cart, download catalogue. No login. |
+| **Admin portal** | `https://your-site.vercel.app/admin` | The owner | Log in with a password and choose which Google Sheet the user portal shows |
 
 Nothing is deployed on Google. There's no Google Cloud project, no API key and no Apps Script.
 The app's own small server reads the sheet through its share link.
@@ -41,27 +41,53 @@ To switch to another sheet or tab later, repeat these steps.
 
 ## Put it online (production)
 
-Use any host that runs Node.js, for example a VPS, Render, Railway, or Hostinger/cPanel Node.js hosting.
+The **pages** go on **Vercel** and the **backend** goes on **Render**. Deploy Render first, because Vercel needs its URL.
 
-```
-npm install
-npm run build
-npm start
-```
+### 1. Backend on Render
 
-Environment variables to set on the host:
+Click **New → Web Service**, connect this GitHub repo, then fill in:
 
-| Variable | Required | Meaning |
+| Setting | Value |
+|---|---|
+| Language | Node |
+| Branch | `main` |
+| Root Directory | *(leave empty)* |
+| Build Command | `npm install` |
+| Start Command | `npm start` |
+
+Environment variables:
+
+| Variable | Required | Value |
 |---|---|---|
 | `ADMIN_PASSWORD` | Yes | Password for `/admin` |
-| `PORT` | No | Port to listen on (default 3000; most hosts set this for you) |
-| `DATA_DIR` | No | Folder where the connected sheet is saved (default `./data`) |
+| `ALLOWED_ORIGINS` | Yes | The Vercel address, e.g. `https://your-site.vercel.app`. Separate several with commas, no trailing `/` |
+| `DATA_DIR` | No | Only with a paid Render disk: its mount path, e.g. `/var/data` |
 
-**Important:** the connected sheet is saved to `data/config.json`. On hosts whose disk resets on every deploy
-(Render or Railway without a volume), attach a persistent disk and set `DATA_DIR` to it. Otherwise the admin
-has to reconnect the sheet after each deploy.
+To check it works, open `https://your-api.onrender.com/api/health`. It should show `{"ok":true}`.
 
-Static-only hosts (Netlify or Vercel static, GitHub Pages) **won't work**, because the server is needed.
+### 2. Pages on Vercel
+
+Click **Add New → Project** and import this GitHub repo. Vercel reads `vercel.json` (Vite, build `npm run build`, output `dist`).
+
+Environment variable:
+
+| Variable | Value |
+|---|---|
+| `VITE_API_URL` | The Render address, e.g. `https://your-api.onrender.com` |
+
+`VITE_` variables are baked in at build time, so **redeploy on Vercel after changing it**.
+
+### 3. Keep the backend awake (free plan)
+
+Render's free plan sleeps after 15 minutes without traffic. The GitHub Action in
+`.github/workflows/keep-render-alive.yml` pings `/api/health` every 10 minutes. In GitHub, add a repository
+variable `RENDER_URL` set to the Render address.
+
+**Important:** the connected sheet is saved to `data/config.json` on Render. On the free plan that disk resets on every
+deploy or restart, so the admin has to reconnect the sheet afterwards. A paid Render disk plus `DATA_DIR` avoids that.
+
+> Prefer one server for everything? On Render, use the Build Command `npm install && npm run build` and skip Vercel.
+> The server then serves the pages too, and `VITE_API_URL` / `ALLOWED_ORIGINS` aren't needed.
 
 ## Change the admin password
 
@@ -75,5 +101,6 @@ After 10 wrong passwords, admin login locks for 15 minutes.
 | "Sheet isn't shared" | Share → General access → **Anyone with the link** → Viewer |
 | "Tab wasn't found" | Open the right tab and copy the link again (it contains `#gid=…`) |
 | "Set ADMIN_PASSWORD…" | Add `ADMIN_PASSWORD` to `.env` or the host's environment, then restart |
-| "Server not running" | Start the app with `npm run dev` (local) or `npm start` (production) |
+| "Server not running" | Locally: run `npm run dev`. Online: check `VITE_API_URL` on Vercel, and that the Render service is live |
+| "Couldn’t reach the server" | Render's free plan may be waking up (wait a minute), or `ALLOWED_ORIGINS` on Render doesn't include the exact Vercel address |
 | "No stock column found" | Add a **Ready Stock** column (see the column guide in the admin portal) |

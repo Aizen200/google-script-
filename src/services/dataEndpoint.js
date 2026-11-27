@@ -5,10 +5,17 @@
 import { ServiceError } from './errors.js';
 import { sheetValuesToProducts } from './googleSheets.js';
 
+/**
+ * Where the backend lives. Empty = same address as the pages (local `npm run dev`,
+ * or one server for both). On Vercel, set VITE_API_URL to the Render URL,
+ * e.g. https://your-api.onrender.com (no trailing slash needed).
+ */
+const API_BASE = String(import.meta.env.VITE_API_URL || '').trim().replace(/\/+$/, '');
+
 export async function call(path, { method = 'GET', body, signal } = {}) {
   let res;
   try {
-    res = await fetch(`/api/${path}`, {
+    res = await fetch(`${API_BASE}/api/${path}`, {
       method,
       headers: body ? { 'Content-Type': 'application/json' } : undefined,
       body: body ? JSON.stringify(body) : undefined,

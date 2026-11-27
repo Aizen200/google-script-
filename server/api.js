@@ -8,9 +8,12 @@
  *   POST /api/admin/connect      { password, spreadsheet }   → rows + saves it as the live sheet
  *   POST /api/admin/disconnect   { password }
  *
+ *   GET  /api/health             public: { ok: true }, for keep-alive pings
+ *
  * Settings:
- *   ADMIN_PASSWORD  (required) admin portal password, from the environment / .env
- *   DATA_DIR        (optional) folder for config.json, default ./data
+ *   ADMIN_PASSWORD   (required) admin portal password, from the environment / .env
+ *   DATA_DIR         (optional) folder for config.json, default ./data
+ *   ALLOWED_ORIGINS  (optional) frontend domains allowed to call the API (CORS), comma-separated
  */
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { timingSafeEqual } from 'node:crypto';
@@ -129,11 +132,43 @@ function send(res, status, body) {
   res.end(JSON.stringify(body));
 }
 
+/**
+ * CORS, so a frontend on another domain (e.g. Vercel) can call this API.
+ * ALLOWED_ORIGINS: comma-separated list such as
+ *   https://your-site.vercel.app,https://catalogue.example.com
+ * Unset = any origin (fine for local use; set it in production).
+ * No cookies are used (the admin password travels in the request body),
+ * so credentials are never allowed.
+ */
+const ALLOWED_ORIGINS = String(process.env.ALLOWED_ORIGINS || '')
+  .split(',')
+  .map((o) => o.trim().replace(/\/+$/, ''))
+  .filter(Boolean);
+
+function applyCors(req, res) {
+  const origin = req.headers.origin;
+  if (!origin) return;
+  if (!ALLOWED_ORIGINS.length) res.setHeader('Access-Control-Allow-Origin', '*');
+  else if (ALLOWED_ORIGINS.includes(origin)) res.setHeader('Access-Control-Allow-Origin', origin);
+  else return;
+  res.setHeader('Vary', 'Origin');
+  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+  res.setHeader('Access-Control-Max-Age', '86400');
+}
+
 /** Connect-style middleware: handles /api/*, passes everything else to next(). */
 export async function apiHandler(req, res, next) {
   const path = (req.url || '').split('?')[0];
   if (!path.startsWith('/api/')) return next?.();
+  applyCors(req, res);
+  if (req.method === 'OPTIONS') {
+    res.statusCode = 204;
+    return res.end();
+  }
   try {
+    // Cheap "are you awake?" check for uptime pings. Never reads the sheet.
+    if (req.method === 'GET' && path === '/api/health') return send(res, 200, { ok: true });
     if (req.method === 'GET' && path === '/api/inventory') {
       const body = await inventory();
       return send(res, body.ok || body.code === 'not_connected' ? 200 : 500, body);
