@@ -6,15 +6,14 @@ import FilterBar from './components/FilterBar.jsx';
 import ProductCard from './components/ProductCard.jsx';
 import CartDrawer from './components/CartDrawer.jsx';
 import StatusFooter from './components/StatusFooter.jsx';
-import ConnectSheetModal from './components/ConnectSheetModal.jsx';
 import NoticeBanner from './components/NoticeBanner.jsx';
-import { useGoogleAuth } from './hooks/useGoogleAuth.js';
-import { useSheetConnection } from './hooks/useSheetConnection.js';
+import ProductDetail from './components/ProductDetail.jsx';
 import { useInventory } from './hooks/useInventory.js';
 import { useInventoryFilters } from './hooks/useInventoryFilters.js';
 import { useCart } from './hooks/useCart.js';
-import { describeError } from './services/errors.js';
-import { downloadCSV, productsToCSV } from './lib/csv.js';
+import { spreadsheetUrl } from './services/googleSheets.js';
+import { useProductRoute } from './hooks/useProductRoute.js';
+import { downloadCataloguePpt } from './lib/pptExport.js';
 import { num } from './lib/format.js';
 
 const slug = (s) =>
@@ -25,30 +24,15 @@ const slug = (s) =>
     .slice(0, 40);
 
 export default function App() {
-  const auth = useGoogleAuth();
-  const sheet = useSheetConnection();
-  const inventory = useInventory({
-    connection: sheet.connection,
-    accessToken: auth.accessToken,
-    keepStale: auth.expired,
-    onUnauthorized: auth.expire,
-  });
+  const inventory = useInventory();
   const f = useInventoryFilters(inventory.products);
-  const sourceKey = inventory.source === 'sheet' ? `sheet:${inventory.key}` : 'sample';
+  const sourceKey = inventory.source;
   const cart = useCart(inventory.products, sourceKey);
 
   const [selected, setSelected] = useState(() => new Set());
   const [cartOpen, setCartOpen] = useState(false);
-  const [connectOpen, setConnectOpen] = useState(false);
-  const [demoNoticeDismissed, setDemoNoticeDismissed] = useState(false);
-
-  // Keep the saved connection's labels in sync with what the sheet actually reported.
-  const { updateLabels } = sheet;
-  useEffect(() => {
-    if (inventory.source === 'sheet' && inventory.meta) {
-      updateLabels(inventory.meta.spreadsheetTitle, inventory.meta.tabTitle);
-    }
-  }, [inventory.source, inventory.meta, updateLabels]);
+  const [exportState, setExportState] = useState({ busy: false, done: 0, total: 0, message: null });
+  const route = useProductRoute();
 
   // Selection belongs to one data source.
   useEffect(() => setSelected(new Set()), [sourceKey]);
@@ -63,100 +47,66 @@ export default function App() {
     [],
   );
   const closeCart = useCallback(() => setCartOpen(false), []);
-  const closeConnect = useCallback(() => setConnectOpen(false), []);
-  const openConnect = () => setConnectOpen(true);
-
-  const disconnectSheet = () => {
-    sheet.clear();
-    setConnectOpen(false);
-  };
 
   // ── Derived source / status labels ────────────────────────────────
-  const sheetTitle = sheet.connection?.title ?? (sheet.connection ? 'Google Sheet' : null);
+  const sheetTitle = 'Catalogue';
+  const notConnected = inventory.error?.code === 'not_connected';
   const liveState =
     inventory.status === 'loading'
       ? 'loading'
-      : inventory.status === 'stale'
-        ? 'stale'
-        : inventory.source === 'sheet'
-          ? inventory.status === 'error'
-            ? 'offline'
-            : 'live'
-          : 'demo';
-  const sourceLabel = inventory.source === 'sheet' ? sheetTitle : 'Demo data';
-  const needsAttention = Boolean(sheet.connection) && (inventory.source !== 'sheet' || inventory.status === 'stale' || inventory.status === 'error');
+      : inventory.source === 'sample'
+        ? 'demo'
+        : inventory.status === 'error'
+          ? 'offline'
+          : 'live';
+  const sourceLabel = inventory.source === 'sheet' ? 'Live catalogue' : 'Demo data';
 
-  // ── Single most relevant notice ───────────────────────────────────
-  const reconnect = () => auth.connect();
-  let notice = null;
-  if (!connectOpen && auth.error && auth.error.code !== 'gis_load_failed') {
-    const d = describeError(auth.error);
-    notice = {
-      tone: 'error',
-      title: d.title,
-      message: d.message,
-      actions: d.action ? [{ label: 'Try again', primary: true, onClick: reconnect, disabled: !auth.ready }] : [],
-      onDismiss: auth.clearError,
-    };
-  } else if (sheet.connection && auth.expired) {
-    notice = {
-      tone: 'warn',
-      title: 'Google session expired',
-      message:
-        inventory.source === 'sheet'
-          ? `Showing “${sheetTitle}” as of ${inventory.updatedAt?.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }) ?? 'last load'}. Reconnect to resume live updates.`
-          : 'Reconnect to load your sheet.',
-      actions: [{ label: auth.busy ? 'Waiting for Google…' : 'Reconnect Google', primary: true, onClick: reconnect, disabled: !auth.ready || auth.busy }],
-    };
-  } else if (inventory.error && inventory.error.code !== 'unauthorized') {
-    const d = describeError(inventory.error);
-    const actionMap = {
-      retry: { label: 'Retry', onClick: inventory.refresh },
-      change_sheet: { label: 'Change sheet', onClick: openConnect },
-      switch_account: { label: 'Switch Google account', onClick: () => auth.connect({ selectAccount: true }) },
-      reconnect: { label: 'Reconnect Google', onClick: reconnect },
-    };
-    const primary = actionMap[d.action];
-    notice = {
-      tone: 'error',
-      title: d.title,
-      message: `${d.message}${inventory.source === 'sample' ? ' Showing demo data meanwhile.' : ' Showing the last loaded data.'}`,
-      actions: [
-        ...(primary ? [{ ...primary, primary: true }] : []),
-        ...(d.action !== 'change_sheet' ? [{ label: 'Sheet settings', onClick: openConnect }] : []),
-      ],
-    };
-  } else if (sheet.connection && !auth.isSignedIn) {
-    notice = auth.configured
+  // ── Notice: visitors only ever see a plain "couldn't refresh" message ─
+  const time = (d) => d?.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
+  const notice =
+    inventory.error && !notConnected && inventory.products.length
       ? {
-          tone: 'info',
-          title: `Your sheet “${sheetTitle}” is saved.`,
-          message: 'Sign in with Google to load it. Showing demo data until then.',
-          actions: [
-            { label: auth.busy ? 'Waiting for Google…' : 'Connect Google', primary: true, onClick: reconnect, disabled: !auth.ready || auth.busy },
-            { label: 'Use demo data', onClick: sheet.clear },
-          ],
-        }
-      : {
           tone: 'warn',
-          title: 'Google sign-in isn’t configured',
-          message: 'Set VITE_GOOGLE_CLIENT_ID to load your saved sheet. Showing demo data.',
-          actions: [{ label: 'Use demo data', onClick: sheet.clear }],
-        };
-  } else if (!sheet.connection && inventory.source === 'sample' && !demoNoticeDismissed && inventory.status === 'ready') {
-    notice = {
-      tone: 'info',
-      title: 'You’re viewing demo data.',
-      message: 'Connect your Google Sheet to see your own products, stock and prices.',
-      actions: [{ label: 'Connect Google Sheet', primary: true, onClick: openConnect }],
-      onDismiss: () => setDemoNoticeDismissed(true),
-    };
-  }
+          message: `Couldn’t refresh stock just now. Showing figures from ${time(inventory.updatedAt) ?? 'the last update'}.`,
+          actions: [{ label: 'Retry', onClick: inventory.refresh }],
+        }
+      : null;
+
+  // ── Product page ──────────────────────────────────────────────────
+  const openProduct = route.open;
+  const detailProduct = route.productId ? inventory.products.find((p) => p.id === route.productId) ?? null : null;
+  const detailIndex = detailProduct ? f.visible.findIndex((p) => p.id === detailProduct.id) : -1;
+  const goTo = (offset) => {
+    const next = f.visible[detailIndex + offset];
+    return next ? () => route.replace(next.id) : null;
+  };
+  const sheetRowUrl =
+    detailProduct?.sheetRow && inventory.meta?.spreadsheetId // never sent to visitors, so this stays null
+      ?`${spreadsheetUrl(inventory.meta.spreadsheetId, inventory.meta.gid)}${inventory.meta.gid ? '&' : '#'}range=A${detailProduct.sheetRow}`
+      : null;
 
   const selectedProducts = inventory.products.filter((p) => selected.has(p.id));
-  const exportCSV = (list, suffix = '') => {
+  const exportPpt = async (list, suffix = '') => {
+    if (exportState.busy || !list.length) return;
     const base = inventory.source === 'sheet' ? slug(sheetTitle) || 'sheet' : 'demo';
-    downloadCSV(`live-quantity-snapshot-${base}${suffix}-${new Date().toISOString().slice(0, 10)}.csv`, productsToCSV(list));
+    setExportState({ busy: true, done: 0, total: list.length, message: null });
+    try {
+      const res = await downloadCataloguePpt(list, {
+        fileName: `catalogue-${base}${suffix}-${new Date().toISOString().slice(0, 10)}.pptx`,
+        sourceLabel: inventory.source === 'sheet' ? sheetTitle : 'Demo catalogue',
+        onProgress: (done, total) => setExportState((st) => ({ ...st, done, total })),
+      });
+      setExportState({
+        busy: false,
+        done: 0,
+        total: 0,
+        message: res.missingPhotos
+          ? `Catalogue downloaded. ${res.missingPhotos} photo${res.missingPhotos > 1 ? 's' : ''} couldn’t be embedded (the image host blocks downloads) — those slides link to the photo instead.`
+          : null,
+      });
+    } catch (err) {
+      setExportState({ busy: false, done: 0, total: 0, message: `Couldn’t create the PowerPoint: ${err.message}` });
+    }
   };
 
   return (
@@ -166,13 +116,17 @@ export default function App() {
         active={f.filters.brand}
         onSelect={f.setBrand}
         liveState={liveState}
-        sheetLabel={sheet.connection ? sheetTitle : null}
-        needsAttention={needsAttention}
-        onOpenConnect={openConnect}
       />
 
       <main className="container">
         {notice && <NoticeBanner {...notice} />}
+        {exportState.message && (
+          <NoticeBanner
+            tone="warn"
+            message={exportState.message}
+            onDismiss={() => setExportState((st) => ({ ...st, message: null }))}
+          />
+        )}
 
         <Hero
           brandNames={f.brandNames}
@@ -192,8 +146,9 @@ export default function App() {
             onQuery={f.setQuery}
             stockMode={f.filters.stockMode}
             onStockMode={f.setStockMode}
-            onExport={() => exportCSV(f.visible)}
+            onExport={() => exportPpt(f.visible)}
             exportCount={f.visible.length}
+            exportLabel={exportState.busy ? `Preparing PPT… ${exportState.done}/${exportState.total}` : null}
           />
           <FilterBar
             filters={f.filters}
@@ -215,14 +170,14 @@ export default function App() {
               type="button"
               className="btn btn--primary btn--sm"
               onClick={() => {
-                cart.addMany(selectedProducts.filter((p) => p.readyStock + p.incomingStock > 0));
+                cart.addMany(selectedProducts.filter((p) => p.totalStock > 0));
                 setSelected(new Set());
                 setCartOpen(true);
               }}
             >
               Add selected to cart
             </button>
-            <button type="button" className="btn btn--sm" onClick={() => exportCSV(selectedProducts, '-selected')}>
+            <button type="button" className="btn btn--sm" onClick={() => exportPpt(selectedProducts, '-selected')} disabled={exportState.busy}>
               Export selected
             </button>
             <button type="button" className="link-btn" onClick={() => setSelected(new Set())}>
@@ -239,12 +194,25 @@ export default function App() {
           </div>
         ) : f.visible.length === 0 ? (
           <div className="empty">
-            <h3>{inventory.products.length ? 'No products match these filters' : 'No products to show'}</h3>
+            <h3>
+              {inventory.products.length
+                ? 'No products match these filters'
+                : notConnected
+                  ? 'The catalogue is being set up'
+                  : 'Catalogue unavailable right now'}
+            </h3>
             <p className="muted">
               {inventory.products.length
                 ? 'Try a wider quantity tier, another budget, or clear the search.'
-                : 'The connected sheet has no product rows yet.'}
+                : notConnected
+                  ? 'Products will appear here soon. Please check back shortly.'
+                  : 'We couldn’t load the stock list. Please try again in a minute.'}
             </p>
+            {!inventory.products.length && !notConnected && (
+              <button type="button" className="btn" onClick={inventory.refresh}>
+                Try again
+              </button>
+            )}
             {inventory.products.length > 0 && (
               <button type="button" className="btn" onClick={f.reset}>
                 Clear filters
@@ -261,6 +229,7 @@ export default function App() {
                 onToggleSelect={toggleSelect}
                 cartQty={cart.quantities[p.id] ?? 0}
                 onAdd={cart.add}
+                onOpen={openProduct}
               />
             ))}
           </div>
@@ -278,16 +247,18 @@ export default function App() {
         {cart.totals.pieces > 0 && <span className="cart-fab__pcs">{num(cart.totals.pieces)} pcs</span>}
       </button>
 
-      <CartDrawer open={cartOpen} onClose={closeCart} cart={cart} />
-      <ConnectSheetModal
-        open={connectOpen}
-        onClose={closeConnect}
-        auth={auth}
-        connection={sheet.connection}
-        onSave={sheet.save}
-        onDisconnect={disconnectSheet}
-        inventory={inventory}
+      <ProductDetail
+        product={detailProduct}
+        onClose={route.close}
+        onPrev={detailIndex > 0 ? goTo(-1) : null}
+        onNext={detailIndex !== -1 && detailIndex < f.visible.length - 1 ? goTo(1) : null}
+        allProducts={inventory.products}
+        onOpenProduct={route.replace}
+        cartQty={detailProduct ? cart.quantities[detailProduct.id] ?? 0 : 0}
+        onAdd={cart.add}
+        sheetRowUrl={sheetRowUrl}
       />
+      <CartDrawer open={cartOpen} onClose={closeCart} cart={cart} />
       <StatusFooter totals={f.totals} total={inventory.products.length} />
     </div>
   );

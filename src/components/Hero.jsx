@@ -57,16 +57,13 @@ export default function Hero({
             <dd>{num(totals.ready)}</dd>
           </div>
           <div>
-            <dt>Incoming (pcs)</dt>
-            <dd>{num(totals.incoming)}</dd>
+            <dt>Other Stock (pcs)</dt>
+            <dd>{num(totals.other)}</dd>
           </div>
         </dl>
         <div className="kpi-card__sub">
           <span>
-            Other stock <strong>{num(totals.other)}</strong>
-          </span>
-          <span>
-            Blocked <strong>{num(totals.blocked)}</strong>
+            Total stock <strong>{num(totals.total)}</strong>
           </span>
           <span>
             Brands <strong>{activeBrand === 'all' ? brandNames.length : 1}</strong>

@@ -25,7 +25,7 @@ export const PRICE_BRACKETS = [
 export const STOCK_MODES = [
   { id: 'all', label: 'All stock', test: () => true },
   { id: 'ready', label: 'Ready only', test: (p) => p.readyStock > 0 },
-  { id: 'incoming', label: 'Incoming only', test: (p) => p.incomingStock > 0 },
+  { id: 'other', label: 'Other stores', test: (p) => p.otherStock > 0 },
 ];
 
 const byPrice = (dir) => (a, b) => {
@@ -40,10 +40,10 @@ export const SORTS = [
   {
     id: 'recommended',
     label: 'Recommended',
-    // Status first (high ready → ready → incoming), then total availability.
+    // Status first (high ready → ready → other stores → out), then total availability.
     compare: (a, b) =>
       a.status.rank - b.status.rank ||
-      b.readyStock + b.incomingStock - (a.readyStock + a.incomingStock),
+      b.totalStock - a.totalStock,
   },
   { id: 'price-asc', label: 'Bulk Price: Low -> High', compare: byPrice(1) },
   { id: 'price-desc', label: 'Bulk Price: High -> Low', compare: byPrice(-1) },
@@ -90,10 +90,9 @@ export function summarize(products) {
       acc.count += 1;
       acc.ready += p.readyStock;
       acc.other += p.otherStock;
-      acc.blocked += p.blockedStock;
-      acc.incoming += p.incomingStock;
+      acc.total += p.totalStock;
       return acc;
     },
-    { count: 0, ready: 0, other: 0, blocked: 0, incoming: 0 },
+    { count: 0, ready: 0, other: 0, total: 0 },
   );
 }

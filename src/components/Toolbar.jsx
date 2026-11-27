@@ -1,6 +1,6 @@
 import { STOCK_MODES } from '../lib/filters.js';
 
-export default function Toolbar({ query, onQuery, stockMode, onStockMode, onExport, exportCount }) {
+export default function Toolbar({ query, onQuery, stockMode, onStockMode, onExport, exportCount, exportLabel }) {
   return (
     <div className="toolbar">
       <label className="search">
@@ -28,9 +28,19 @@ export default function Toolbar({ query, onQuery, stockMode, onStockMode, onExpo
         ))}
       </div>
 
-      <button type="button" className="btn btn--primary" onClick={onExport} disabled={!exportCount}>
-        ⤓ Download Catalogue
-        <span className="btn__meta">{exportCount}</span>
+      <button
+        type="button"
+        className="btn btn--primary"
+        onClick={onExport}
+        disabled={!exportCount || Boolean(exportLabel)}
+        title="Download the products currently shown as a PowerPoint catalogue"
+      >
+        {exportLabel ?? (
+          <>
+            ⤓ Download Catalogue (PPT)
+            <span className="btn__meta">{exportCount}</span>
+          </>
+        )}
       </button>
     </div>
   );

@@ -1,5 +1,5 @@
 import { memo, useState } from 'react';
-import { brandHue, initials, inr, num, shortDate } from '../lib/format.js';
+import { brandHue, initials, inr, num } from '../lib/format.js';
 
 function Media({ product }) {
   const [failed, setFailed] = useState(false);
@@ -24,8 +24,8 @@ function StockCell({ label, value, sub, tone }) {
   );
 }
 
-function ProductCard({ product: p, selected, onToggleSelect, cartQty, onAdd }) {
-  const canAdd = p.readyStock + p.incomingStock > 0;
+function ProductCard({ product: p, selected, onToggleSelect, cartQty, onAdd, onOpen }) {
+  const canAdd = p.totalStock > 0;
   return (
     <article className={`card${selected ? ' is-selected' : ''}`}>
       <div className="card__top">
@@ -36,38 +36,40 @@ function ProductCard({ product: p, selected, onToggleSelect, cartQty, onAdd }) {
         <span className={`status status--${p.status.id}`}>{p.status.label}</span>
       </div>
 
-      <div className="card__media">
+      <button type="button" className="card__media" onClick={() => onOpen(p.id)} aria-label={`View ${p.name}`}>
         <Media product={p} />
         <span className="card__brand">{p.brand}</span>
-        {p.videoUrl ? (
-          <a className="card__video" href={p.videoUrl} target="_blank" rel="noreferrer" title="Watch product video">
-            ▶ Video
-          </a>
-        ) : (
-          p.hasVideo && <span className="card__video">▶ Video</span>
-        )}
-      </div>
+        <span className="card__badges">
+          {p.images.length > 1 && <span className="card__chip">📷 {p.images.length}</span>}
+          {p.hasVideo && <span className="card__chip">▶ {p.videos.length > 1 ? `${p.videos.length} videos` : 'Video'}</span>}
+        </span>
+        <span className="card__view">View details</span>
+      </button>
 
       <div className="card__body">
-        <h3 className="card__title" title={p.name}>{p.name}</h3>
+        <h3 className="card__title" title={p.name}>
+          <button type="button" className="card__title-btn" onClick={() => onOpen(p.id)}>
+            {p.name}
+          </button>
+        </h3>
         <p className="card__cat">
           {p.category} · <span className="mono">{p.sku}</span>
         </p>
 
         <div className="prices">
           <div>
-            <span className="prices__label">Bulk Price</span>
+            <span className="prices__label">Bulk Price / pc</span>
             {p.bulkPrice !== null ? (
               <>
                 <span className="prices__value">{inr(p.bulkPrice)}</span>
-                <span className="prices__note">+ {p.gstRate}% GST</span>
+                <span className="prices__note">per piece + {p.gstRate}% GST</span>
               </>
             ) : (
               <span className="prices__na">Price on request</span>
             )}
           </div>
           <div>
-            <span className="prices__label">Corporate Price</span>
+            <span className="prices__label">Corporate / pc</span>
             {p.corporatePrice !== null ? (
               <span className="prices__value prices__value--sm">{inr(p.corporatePrice)}</span>
             ) : (
@@ -79,19 +81,11 @@ function ProductCard({ product: p, selected, onToggleSelect, cartQty, onAdd }) {
         <div className="stock-grid">
           <StockCell label="Ready Stock" value={p.readyStock} tone="ready" />
           <StockCell label="Other Stock" value={p.otherStock} />
-          <StockCell label="Blocked Stock" value={p.blockedStock} tone={p.blockedStock ? 'blocked' : ''} />
-          <StockCell
-            label="Incoming Stock"
-            value={p.incomingStock}
-            tone={p.incomingStock ? 'incoming' : ''}
-            sub={p.nextIncomingDate ? `ETA ${shortDate(p.nextIncomingDate)}` : null}
-          />
           <StockCell label="Components" value={p.components} sub={p.components ? 'SKD' : null} />
         </div>
 
         <p className="formula">
-          Total <strong>{num(p.totalStock)}</strong> = {num(p.readyStock)} ready + {num(p.otherStock)} other +{' '}
-          {num(p.blockedStock)} blocked
+          Total <strong>{num(p.totalStock)}</strong> = {num(p.readyStock)} ready + {num(p.otherStock)} other
         </p>
 
         {p.breakdown.length > 0 && (
@@ -99,8 +93,8 @@ function ProductCard({ product: p, selected, onToggleSelect, cartQty, onAdd }) {
             <summary>Warehouse breakdown</summary>
             <dl>
               {p.breakdown.map((e, i) => (
-                <div key={i} className={`is-${e.kind}`}>
-                  <dt>{e.kind === 'incoming' && e.date ? `Incoming ${shortDate(e.date)}` : e.label}</dt>
+                <div key={i}>
+                  <dt>{e.label}</dt>
                   <dd>{num(e.qty)}</dd>
                 </div>
               ))}

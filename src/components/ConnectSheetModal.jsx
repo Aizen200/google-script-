@@ -347,13 +347,11 @@ export default function ConnectSheetModal({ open, onClose, auth, connection, onS
             <p>
               Only <b>Product Name</b> (or <b>SKU</b>) is required. Recognised headers include: SKU / ID, Product Name / Name,
               Brand, Category / Type, Image URL, Video URL, Bulk Price, Corporate Price, GST % (defaults to 18), MOQ,
-              Ready Stock or warehouse columns (Bhiwandi, Vasai, Aqua WH), Other Stock (or Other Stores, Ecom), Blocked
-              Stock / Blocked / B2B Block / Ecom Block, Incoming Stock + Incoming Date, Components / SKD, Tags
+              Ready Stock or warehouse columns (Bhiwandi, Vasai, Aqua WH), Other Stock (or Other Stores, Ecom), Components / SKD, Tags
               (comma-separated), and a free-text Warehouse Breakdown like <code>Bhiwandi: 1,200 | Vasai: 300</code>.
             </p>
             <p>
               Numbers like “30,652”, “₹350” or “Rs. 1,299” are fine. Blank, “N/A” or “-” prices show as “No Bulk Price”.
-              Incoming can also be <code>6000@2026-12-28; 4000@2027-01-20</code>.
             </p>
           </details>
 

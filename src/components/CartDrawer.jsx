@@ -5,7 +5,7 @@ import { brandHue, initials, inr, num } from '../lib/format.js';
 function CartLine({ line, onQty, onRemove }) {
   const { product: p, qty } = line;
   const overReady = qty > p.readyStock;
-  const overAll = qty > p.readyStock + p.incomingStock;
+  const overAll = qty > p.totalStock;
   return (
     <li className="cart-line">
       <div className="monogram monogram--sm" style={{ '--hue': brandHue(p.brand) }} aria-hidden>
@@ -14,12 +14,12 @@ function CartLine({ line, onQty, onRemove }) {
       <div className="cart-line__info">
         <strong>{p.name}</strong>
         <span className="muted">
-          {p.brand} · {p.bulkPrice !== null ? `${inr(p.bulkPrice)} + ${p.gstRate}% GST` : 'Price on request'}
+          {p.brand} · {p.bulkPrice !== null ? `${inr(p.bulkPrice)}/pc + ${p.gstRate}% GST` : 'Price on request'}
         </span>
         {overAll ? (
-          <span className="warn">Exceeds ready + incoming stock ({num(p.readyStock + p.incomingStock)} pcs)</span>
+          <span className="warn">Exceeds available stock ({num(p.totalStock)} pcs)</span>
         ) : overReady ? (
-          <span className="note">{num(qty - p.readyStock)} pcs will ship from incoming stock</span>
+          <span className="note">{num(qty - p.readyStock)} pcs will come from other stores</span>
         ) : null}
       </div>
       <div className="qty">

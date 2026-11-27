@@ -1,0 +1,109 @@
+/* Admin portal only. Shared tokens and components (.btn, .field, .alert, .stat-row, .mapping) come from styles.css. */
+
+/* ── Login ───────────────────────────────────────── */
+.admin-login {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: radial-gradient(1200px 500px at 50% -10%, var(--accent-soft), transparent), var(--bg);
+}
+.admin-login__card {
+  width: min(400px, 100%);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 32px 28px 24px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-lg);
+}
+.admin-login__card h1 {
+  font-size: 22px;
+  font-weight: 800;
+  margin-top: 4px;
+}
+.admin-login__card > .muted {
+  margin-top: -10px;
+  font-size: 13px;
+}
+.admin-login__back {
+  align-self: center;
+  font-size: 13px;
+  margin-top: 4px;
+}
+
+/* ── Console ─────────────────────────────────────── */
+.admin {
+  min-height: 100vh;
+}
+.admin__bar {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 24px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+}
+.admin__bar h1 {
+  font-size: 14px;
+  letter-spacing: 0.08em;
+  font-weight: 800;
+}
+.admin__bar p {
+  font-size: 11.5px;
+  color: var(--ink-2);
+}
+.admin__bar-actions {
+  display: flex;
+  gap: 8px;
+}
+.admin__grid {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 24px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(380px, 1fr));
+  gap: 20px;
+  align-items: start;
+}
+.admin__card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 22px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+.admin__card h2 {
+  font-size: 16px;
+  font-weight: 750;
+}
+.admin__preview {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border-radius: var(--radius-sm);
+  background: var(--green-soft);
+}
+
+@media (max-width: 640px) {
+  .admin__bar {
+    padding: 10px 14px;
+  }
+  .admin__bar p {
+    display: none;
+  }
+  .admin__grid {
+    padding: 14px;
+    grid-template-columns: 1fr;
+  }
+}

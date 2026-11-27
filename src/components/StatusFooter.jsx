@@ -13,7 +13,7 @@ export default function StatusFooter({ totals, total }) {
         Other <strong>{num(totals.other)}</strong>
       </span>
       <span>
-        Incoming <strong>{num(totals.incoming)}</strong>
+        Total <strong>{num(totals.total)}</strong>
       </span>
     </footer>
   );
