@@ -1,0 +1,38 @@
+# Pings the Render site every 10 minutes so the free plan doesn't put it to sleep
+# (Render sleeps free services after 15 minutes without traffic).
+#
+# Setup: GitHub repo → Settings → Secrets and variables → Actions → Variables tab
+#        → New repository variable:  RENDER_URL = https://your-app.onrender.com
+#
+# Notes:
+# - GitHub may run scheduled jobs a few minutes late when it's busy, so an
+#   occasional sleep can still happen.
+# - GitHub turns off scheduled workflows in a public repo after 60 days with no
+#   commits. Re-enable it from the Actions tab if that happens.
+
+name: Keep Render Alive
+
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch: # lets you run it by hand from the Actions tab
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Ping the site
+        env:
+          RENDER_URL: ${{ vars.RENDER_URL }}
+        run: |
+          if [ -z "$RENDER_URL" ]; then
+            echo "::error::Set the RENDER_URL repository variable (Settings → Secrets and variables → Actions → Variables)."
+            exit 1
+          fi
+          # Ping the homepage, not /api, so this never triggers a Google Sheet read.
+          # Waits up to 2 minutes and retries, in case the site is waking from sleep.
+          status=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 120 \
+            --retry 3 --retry-delay 10 --retry-all-errors "$RENDER_URL/")
+          echo "Pinged $RENDER_URL → HTTP $status"
+          [ "$status" -lt 500 ] || { echo "::error::Site returned HTTP $status"; exit 1; }
