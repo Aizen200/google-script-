@@ -1,5 +1,5 @@
 /**
- * Talks to this project's own server (server/api.js). The user portal only
+ * Talks to the backend (backend/api.js). The user portal only
  * calls GET /api/inventory; the admin portal's calls are in src/admin/adminApi.js.
  */
 import { ServiceError } from './errors.js';

@@ -11,16 +11,18 @@
  *   GET  /api/health             public: { ok: true }, for keep-alive pings
  *
  * Settings:
- *   ADMIN_PASSWORD   (required) admin portal password, from the environment / .env
- *   DATA_DIR         (optional) folder for config.json, default ./data
+ *   ADMIN_PASSWORD   (required) admin portal password, from the environment / backend/.env
+ *   DATA_DIR         (optional) folder for config.json, default backend/data
  *   ALLOWED_ORIGINS  (optional) frontend domains allowed to call the API (CORS), comma-separated
  */
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { timingSafeEqual } from 'node:crypto';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { parseSheetLink, readSheet } from './sheet.js';
 
-const DATA_DIR = resolve(process.env.DATA_DIR || 'data');
+const HERE = dirname(fileURLToPath(import.meta.url));
+const DATA_DIR = resolve(HERE, process.env.DATA_DIR || 'data'); // relative paths are inside backend/
 const CONFIG_FILE = join(DATA_DIR, 'config.json');
 const CACHE_MS = 30_000; // visitors poll every minute; this keeps Google reads to ~2 a minute however many visit
 

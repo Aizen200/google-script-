@@ -1,5 +1,5 @@
 /**
- * Admin-only calls to this project's server (server/api.js). Lives in the
+ * Admin-only calls to the backend (backend/api.js). Lives in the
  * admin portal so none of it ships in the user portal's code. The server
  * checks the password on every call.
  */

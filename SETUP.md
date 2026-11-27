@@ -10,20 +10,29 @@ Two portals hosted on Vercel, plus one small backend on Render:
 Nothing is deployed on Google. There's no Google Cloud project, no API key and no Apps Script.
 The app's own small server reads the sheet through its share link.
 
+## Folders
+
+| Folder | What | Hosted on |
+|---|---|---|
+| `frontend/` | React + Vite: the user portal and the admin portal | Vercel |
+| `backend/` | Small Node API (no dependencies): password check, reads the sheet | Render |
+
 ---
 
 ## Run it on your computer
 
-1. Install Node.js 18 or newer.
-2. Create a `.env` file in the project folder:
+1. Install Node.js 18.11 or newer.
+2. Create `backend/.env` (see `backend/.env.example`):
    ```
    ADMIN_PASSWORD=choose-a-strong-password
    ```
-3. Run:
+3. From the project folder, run:
    ```
-   npm install
+   npm run install:all
    npm run dev
    ```
+   This starts the backend on port 3000 and the frontend on port 5173. The frontend forwards `/api` to the backend.
+   To run them separately, use `npm run dev` inside `backend/` and inside `frontend/`, in two terminals.
 4. Open:
    - User portal: <http://localhost:5173>
    - Admin portal: <http://localhost:5173/admin>
@@ -51,7 +60,7 @@ Click **New → Web Service**, connect this GitHub repo, then fill in:
 |---|---|
 | Language | Node |
 | Branch | `main` |
-| Root Directory | *(leave empty)* |
+| Root Directory | `backend` |
 | Build Command | `npm install` |
 | Start Command | `npm start` |
 
@@ -67,7 +76,8 @@ To check it works, open `https://your-api.onrender.com/api/health`. It should sh
 
 ### 2. Pages on Vercel
 
-Click **Add New → Project** and import this GitHub repo. Vercel reads `vercel.json` (Vite, build `npm run build`, output `dist`).
+Click **Add New → Project** and import this GitHub repo. Set **Root Directory** to `frontend`.
+Vercel then reads `frontend/vercel.json` (Vite, build `npm run build`, output `dist`).
 
 Environment variable:
 
@@ -83,11 +93,9 @@ Render's free plan sleeps after 15 minutes without traffic. The GitHub Action in
 `.github/workflows/keep-render-alive.yml` pings `/api/health` every 10 minutes. In GitHub, add a repository
 variable `RENDER_URL` set to the Render address.
 
-**Important:** the connected sheet is saved to `data/config.json` on Render. On the free plan that disk resets on every
+**Important:** the connected sheet is saved to `backend/data/config.json` on Render. On the free plan that disk resets on every
 deploy or restart, so the admin has to reconnect the sheet afterwards. A paid Render disk plus `DATA_DIR` avoids that.
 
-> Prefer one server for everything? On Render, use the Build Command `npm install && npm run build` and skip Vercel.
-> The server then serves the pages too, and `VITE_API_URL` / `ALLOWED_ORIGINS` aren't needed.
 
 ## Change the admin password
 
