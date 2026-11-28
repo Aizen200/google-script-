@@ -24,7 +24,7 @@ jobs:
     steps:
       - name: Ping the site
         env:
-          RENDER_URL: ${{ vars.RENDER_URL }}
+          RENDER_URL: https://google-script-1.onrender.com
         run: |
           if [ -z "$RENDER_URL" ]; then
             echo "::error::Set the RENDER_URL repository variable (Settings → Secrets and variables → Actions → Variables)."
